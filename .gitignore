@@ -1,0 +1,6 @@
+# Compiled binary
+/snake
+# Local high-score database
+/scores.db
+# WASM build artifacts
+/snake.wasm
