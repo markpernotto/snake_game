@@ -190,13 +190,60 @@ go test ./...
 - Builds are quick but not instant the first time (Ebitengine compiles some C
   via cgo on macOS/Linux); subsequent builds are cached and fast.
 
-## Publish to the web later (no extra code)
-Because Ebitengine compiles to WebAssembly, the *same* game can become a
-playable demo on a portfolio site:
+## Play on the web (Cloudflare Pages + D1)
+
+The *same* Go code compiles to WebAssembly and runs in the browser. Desktop and
+web share one codebase — only the score store differs (a build tag swaps SQLite
+for the online leaderboard):
+
+- **Desktop** (`go run .`) → local SQLite file `scores.db` (see `scores.go`).
+- **Web** (WASM) → a global leaderboard via a same-origin API backed by
+  **Cloudflare D1** (SQLite at the edge). See `scores_js.go` +
+  `web/functions/api/scores.js`.
+
+Everything for the web lives in [`web/`](web/), and hosting + the database both
+run on **Cloudflare's free tier** (no cost at hobby scale).
+
+### One-time setup
+1. **Install Wrangler** (Cloudflare's CLI) and log in:
+   ```bash
+   npm install -g wrangler
+   wrangler login
+   ```
+2. **Create the D1 database** and paste the printed `database_id` into
+   [`web/wrangler.toml`](web/wrangler.toml):
+   ```bash
+   wrangler d1 create snake-scores
+   ```
+3. **Create the leaderboard table:**
+   ```bash
+   wrangler d1 execute snake-scores --remote --file=web/schema.sql
+   ```
+
+### Build & deploy (repeat on each update)
 ```bash
-env GOOS=js GOARCH=wasm go build -o snake.wasm .
+./build-web.sh                 # compiles WASM into web/  (+ copies wasm_exec.js)
+cd web && wrangler pages deploy # publishes the static site + /api/scores function
 ```
+Wrangler prints your live URL. (First deploy: it offers to create the Pages
+project — accept, and make sure the D1 binding named `DB` is attached, which
+`wrangler.toml` does for you.)
+
+### Preview locally
+```bash
+./build-web.sh
+cd web && python3 -m http.server 8080   # http://localhost:8080
+```
+The game runs locally; the leaderboard only lights up once deployed (it needs D1).
+
+### Notes
+- `web/snake.wasm` and `web/wasm_exec.js` are build artifacts (gitignored) —
+  regenerate them with `build-web.sh`; commit the rest of `web/`.
+- The web build **can't** wipe the leaderboard (the "hold DEL to reset" is
+  desktop-only), and the API sanitizes every submitted score.
+- Prefer CI? Point a Cloudflare Pages project at the repo with build command
+  `bash build-web.sh` and output directory `web`.
 
 ## Ideas to grow into
-Sound effects, a roaming mongoose that hunts you, more power-up types
-(shrink, score multiplier), and per-player named high scores.
+Sound effects, more power-up types (shrink, score multiplier), and a "daily
+seed" leaderboard.

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+  <title>Snake — Mongoose Egg Hunt</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #12161f; overflow: hidden; }
+    body { display: flex; align-items: center; justify-content: center;
+           font-family: -apple-system, system-ui, sans-serif; color: #94a3b8; }
+    #loading { text-align: center; font-size: 20px; letter-spacing: 1px; }
+    canvas { display: block; outline: none; }
+  </style>
+</head>
+<body>
+  <div id="loading">Loading Snake…</div>
+  <script src="wasm_exec.js"></script>
+  <script>
+    const go = new Go();
+    const loading = document.getElementById("loading");
+    function boot(result) { loading.remove(); go.run(result.instance); }
+    function fallback() {
+      return fetch("snake.wasm")
+        .then(r => r.arrayBuffer())
+        .then(b => WebAssembly.instantiate(b, go.importObject));
+    }
+    (WebAssembly.instantiateStreaming
+      ? WebAssembly.instantiateStreaming(fetch("snake.wasm"), go.importObject).catch(fallback)
+      : fallback()
+    ).then(boot).catch(e => { loading.textContent = "Failed to load: " + e; });
+  </script>
+</body>
+</html>

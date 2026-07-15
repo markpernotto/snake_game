@@ -1,8 +1,9 @@
-// scores.go - persistent high-score storage backed by a real SQLite database.
-//
-// The database file (scores.db) is written right next to the game in the
-// current directory, so it's easy to find. We use modernc.org/sqlite, a
-// pure-Go SQLite driver, so there's no C toolchain dependency.
+//go:build !js
+
+// scores.go - DESKTOP high-score storage, backed by a real SQLite database
+// (scores.db, next to the game). The browser/WASM build uses scores_js.go
+// instead (talks to the Cloudflare D1 leaderboard). We use modernc.org/sqlite,
+// a pure-Go SQLite driver, so there's no C toolchain dependency.
 package main
 
 import (
@@ -14,15 +15,14 @@ import (
 // dbFile is the SQLite database filename, kept in the working directory.
 const dbFile = "scores.db"
 
-// leaderboardN is how many runs the leaderboard holds and displays.
-const leaderboardN = 8
+// canResetScores enables the in-game "hold DEL" wipe. Scores are local here, so
+// it's fine. (The web build sets this false - the shared leaderboard is sacred.)
+const canResetScores = true
 
-// ScoreRow is a single recorded run.
-type ScoreRow struct {
-	Initials string
-	Score    int
-	Level    int
-}
+// canQuit enables the Esc/Q "quit the program" keys. On desktop that closes the
+// window; the web build sets this false (quitting would kill the WASM program
+// and freeze the canvas - you just close the browser tab instead).
+const canQuit = true
 
 // ScoreStore wraps the database. A nil *ScoreStore is safe to call - every
 // method degrades gracefully, so the game still runs if the DB can't open.

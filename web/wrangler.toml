@@ -1,0 +1,12 @@
+# Cloudflare Pages + D1 config for the web build.
+# Run wrangler from this web/ directory (it deploys the current folder).
+name = "snake-mongoose"
+pages_build_output_dir = "."
+compatibility_date = "2024-09-01"
+
+# The leaderboard database. Fill in database_id after you run:
+#   wrangler d1 create snake-scores
+[[d1_databases]]
+binding = "DB"                 # -> env.DB inside functions/api/scores.js
+database_name = "snake-scores"
+database_id = "da3ac434-98a2-497d-a16d-b75690e7b28e"

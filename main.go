@@ -608,14 +608,15 @@ func (g *Game) Update() error {
 		return nil
 	}
 
-	// Global keys - easy to quit from anywhere.
-	if inpututil.IsKeyJustPressed(ebiten.KeyQ) {
+	// Global keys - easy to quit from anywhere (desktop only; on the web there's
+	// no program to quit, so these do nothing but toggle fullscreen off).
+	if canQuit && inpututil.IsKeyJustPressed(ebiten.KeyQ) {
 		return ebiten.Termination
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 		if ebiten.IsFullscreen() {
 			ebiten.SetFullscreen(false) // first Esc leaves fullscreen...
-		} else {
+		} else if canQuit {
 			return ebiten.Termination // ...next one quits.
 		}
 	}
@@ -673,6 +674,9 @@ func (g *Game) Update() error {
 // handleScoreReset wipes the leaderboard when DEL (or Backspace) is held for
 // resetHoldTicks. Releasing early cancels, so it can't happen by accident.
 func (g *Game) handleScoreReset() {
+	if !canResetScores {
+		return // web build: the global leaderboard can't be wiped from the game
+	}
 	if ebiten.IsKeyPressed(ebiten.KeyDelete) || ebiten.IsKeyPressed(ebiten.KeyBackspace) {
 		g.resetHold++
 		if g.resetHold >= resetHoldTicks {
@@ -688,6 +692,9 @@ func (g *Game) handleScoreReset() {
 // resetHintLine is the bottom-of-screen prompt / progress bar for clearing
 // high scores, shown on the menu and game-over screens.
 func (g *Game) resetHintLine() line {
+	if !canResetScores {
+		return line{"", 1, colTextDim} // no reset prompt on the web
+	}
 	if g.resetHold > 0 {
 		filled := g.resetHold * 10 / resetHoldTicks
 		if filled > 10 {
@@ -1402,7 +1409,11 @@ func (g *Game) Draw(screen *ebiten.Image) {
 			{"HIGH SCORES", 1.8, colText},
 		}
 		lines = append(lines, scoreLines(g.scores.Top(leaderboardN))...)
-		lines = append(lines, line{"", 1, colText}, line{"Press R to play again   |   Esc / Q to quit", 2, colEgg})
+		replay := "Press R to play again"
+		if canQuit {
+			replay += "   |   Esc / Q to quit"
+		}
+		lines = append(lines, line{"", 1, colText}, line{replay, 2, colEgg})
 		lines = append(lines, g.resetHintLine())
 		g.drawCenter(screen, lines)
 	}
